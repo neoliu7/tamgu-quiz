@@ -685,7 +685,9 @@ function viewSetup(){
     <div class="field"><label class="t">유형</label><div class="chips">${TYPES.map(t=>chip('types',t,cfg.types.includes(t))).join('')}</div></div>
     <div class="field"><label class="t">난이도</label><div class="chips">${DIFFS.map(t=>chip('diffs',t,cfg.diffs.includes(t))).join('')}</div></div>
     <div class="field row"><label class="t" style="margin:0">문항 수</label><input type="number" id="cnt" min="1" max="200" value="${cfg.count}" style="width:90px">
-      <label class="t" style="margin:0 0 0 16px">제한시간</label><select id="lim">${[[0,'없음'],[10,'10분'],[20,'20분'],[30,'30분 (수능 1과목)'],[60,'60분']].map(([v,l])=>`<option value="${v}" ${cfg.limit==v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <label class="t" style="margin:0 0 0 16px">제한시간</label><input type="number" id="lim" min="0" max="180" step="1" value="${cfg.limit||''}" placeholder="없음" style="width:80px"> 분
+      <div class="chips" style="width:100%;margin-top:6px">${[[0,'없음'],[1,'1분'],[5,'5분'],[10,'10분'],[30,'30분 (수능 1과목)'],['perq','문항당 1분']].map(([v,l])=>`<button type="button" class="btn sm" data-lim="${v}">${l}</button>`).join('')}</div>
+      <div class="hint" style="width:100%">1분 단위로 입력할 수 있습니다 (1~180분). 비워 두거나 0이면 제한 없이 풉니다.</div></div>
     <div class="field"><label class="t">옵션</label><div class="chips">
       ${chip('opt','excludeCorrect',cfg.excludeCorrect,'이미 맞힌 문제 제외')}${chip('opt','excludeSkipped',cfg.excludeSkipped,`건너뛴 문제 제외${skippedCount()?` (${skippedCount()})`:''}`)}${chip('opt','weighted',cfg.weighted,'취약 단원 가중 출제')}${chip('opt','shuffle',cfg.shuffle,'선택지 순서 섞기')}</div>
       <div class="hint">취약 단원 가중: 정답률이 낮은 단원의 문제가 더 자주 나옵니다. 선택지 섞기는 '①, ②' 등 번호를 참조하는 보기가 있으면 끄세요.</div>
@@ -710,7 +712,12 @@ function viewSetup(){
   $('#unone').onclick = ()=>{ cfg.unitsOff = [...new Set(DB.questions.filter(q=>cfg.subjects.includes(q.subject)).map(q=>q.subject+'|'+q.unit))]; renderUnits(); };
   $('#cnt').oninput = e=>{ cfg.count = Math.max(1, +e.target.value||1); };
   const sc = $('#skipclear'); if(sc) sc.onclick = e=>{ e.preventDefault(); if(confirm(`건너뛴 문제 ${skippedCount()}개의 표시를 모두 해제할까요? 다시 출제 대상에 포함됩니다.`)){ clearSkipped(); toast('건너뛴 표시를 해제했습니다'); viewSetup(); } };
-  $('#lim').onchange = e=>{ cfg.limit = +e.target.value; };
+  const normLim = v => { v = Math.floor(Number(v)); return !isFinite(v) || v <= 0 ? 0 : Math.min(180, v); };   // 제한시간: 1분 단위, 0 = 없음
+  $('#lim').oninput = e=>{ cfg.limit = normLim(e.target.value); };
+  $('#lim').onchange = e=>{ cfg.limit = normLim(e.target.value); e.target.value = cfg.limit || ''; };
+  document.querySelectorAll('[data-lim]').forEach(b=>b.onclick=()=>{
+    cfg.limit = b.dataset.lim==='perq' ? normLim(cfg.count) : normLim(b.dataset.lim); $('#lim').value = cfg.limit || '';
+  });
   $('#start').onclick = ()=>{
     const pool = buildPool(cfg); const qs = sample(pool, Math.min(cfg.count, pool.length), cfg.weighted);
     DB.settings = cfg; DB.settingsMt = Date.now(); saveDB(); scheduleRecordSync();
